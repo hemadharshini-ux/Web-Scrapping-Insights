@@ -1,0 +1,80 @@
+
+{% extends "base.html" %}
+
+{% block title %}Analytics | BookInsights{% endblock %}
+{% block heading %}Exploratory Data Analysis & Analytics{% endblock %}
+
+{% block content %}
+
+<div class="cards">
+    <div class="card">
+        <h3>Dataset Records</h3>
+        <h1 id="edaTotal">Loading...</h1>
+    </div>
+
+    <div class="card">
+        <h3>Median Price</h3>
+        <h1 id="medianPrice">Loading...</h1>
+    </div>
+
+    <div class="card">
+        <h3>Price Outliers</h3>
+        <h1 id="outlierCount">Loading...</h1>
+    </div>
+
+    <div class="card">
+        <h3>Duplicate Rows</h3>
+        <h1 id="duplicateCount">Loading...</h1>
+    </div>
+</div>
+
+<div class="page-card">
+    <h2>Dataset Overview</h2>
+    <p id="datasetColumns">Loading columns...</p>
+    <p id="missingValues">Checking missing values...</p>
+    <p id="dataQuality">Checking data quality...</p>
+</div>
+
+<div class="page-card">
+    <h2>Statistical Summary</h2>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Measure</th>
+                    <th>Price (£)</th>
+                    <th>Rating</th>
+                </tr>
+            </thead>
+
+            <tbody id="statisticsTable"></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="chart-grid">
+
+    <div class="chart-box">
+        <h3>Price Distribution</h3>
+        <canvas id="priceChart"></canvas>
+    </div>
+
+    <div class="chart-box">
+        <h3>Rating Distribution</h3>
+        <canvas id="ratingChart"></canvas>
+    </div>
+
+    <div class="chart-box">
+        <h3>Book Availability</h3>
+        <canvas id="availabilityChart"></canvas>
+    </div>
+
+    <div class="chart-box">
+        <h3>Price vs Rating Analysis</h3>
+        <canvas id="scatterChart"></canvas>
+    </div>
+
+</div>
+
+{% endblock %}
