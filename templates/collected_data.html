@@ -1,0 +1,36 @@
+
+{% extends "base.html" %}
+
+{% block title %}Collected Data | BookInsights{% endblock %}
+{% block heading %}Collected Book Data{% endblock %}
+
+{% block content %}
+
+<div class="page-card">
+
+    <h2>Book Records</h2>
+
+    <input type="text" id="searchInput"
+           placeholder="Search book title..."
+           onkeyup="searchBooks()">
+
+    <button onclick="exportData()">Export CSV</button>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Book Title</th>
+                    <th>Price</th>
+                    <th>Rating</th>
+                    <th>Availability</th>
+                    <th>Book URL</th>
+                </tr>
+            </thead>
+            <tbody id="bookTable"></tbody>
+        </table>
+    </div>
+
+</div>
+
+{% endblock %}
