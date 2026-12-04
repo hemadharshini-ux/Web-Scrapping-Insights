@@ -1,0 +1,30 @@
+
+{% extends "base.html" %}
+
+{% block title %}Web Scraper | BookInsights{% endblock %}
+{% block heading %}Web Scraper{% endblock %}
+
+{% block content %}
+
+<div class="page-card">
+    <h2> <i class="fas fa-spider"></i> Book Data Collection</h2>
+
+    <p>
+        Collect book titles, prices, ratings and availability
+        directly from Books to Scrape.
+    </p>
+
+    <p><strong>Source Website:</strong>
+        <a href="https://books.toscrape.com/" target="_blank">
+            Books to Scrape
+        </a>
+    </p>
+
+    <button id="scrapeBtn" onclick="startScraping()">
+        <i class="fas fa-download"></i> Start Scraping
+    </button>
+
+    <p id="scrapeMessage">Ready to collect book data.</p>
+</div>
+
+{% endblock %}
