@@ -1,0 +1,43 @@
+
+{% extends "base.html" %}
+
+{% block title %}Insights | BookInsights{% endblock %}
+{% block heading %}Book Insights & Findings{% endblock %}
+
+{% block content %}
+
+<div class="insight-grid">
+
+    <div class="page-card">
+        <h3>Price Insight</h3>
+        <p id="priceInsight">Loading price analysis...</p>
+    </div>
+
+    <div class="page-card">
+        <h3>Rating Insight</h3>
+        <p id="ratingInsight">Loading rating analysis...</p>
+    </div>
+
+    <div class="page-card">
+        <h3>Availability Insight</h3>
+        <p id="availabilityInsight">Loading availability analysis...</p>
+    </div>
+
+    <div class="page-card">
+        <h3>Highest Priced Book</h3>
+        <p id="expensiveInsight">Loading...</p>
+    </div>
+
+    <div class="page-card">
+        <h3>Data Quality</h3>
+        <p id="qualityInsight">Loading data quality...</p>
+    </div>
+
+    <div class="page-card">
+        <h3>Price Outliers</h3>
+        <p id="outlierInsight">Loading outlier analysis...</p>
+    </div>
+
+</div>
+
+{% endblock %}
