@@ -1,0 +1,63 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Book Insights Dashboard{% endblock %}</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+
+<body>
+
+<div class="sidebar">
+
+    <h2><i class="fas fa-book-open"></i> BookInsights</h2>
+
+    <a href="/" class="{% if request.path == '/' %}active{% endif %}">
+        <i class="fas fa-home"></i> Dashboard
+    </a>
+
+    <a href="/scraper" class="{% if request.path == '/scraper' %}active{% endif %}">
+        <i class="fas fa-spider"></i> Web Scraper
+    </a>
+
+    <a href="/collected-data" class="{% if request.path == '/collected-data' %}active{% endif %}">
+        <i class="fas fa-database"></i> Collected Data
+    </a>
+
+    <a href="/analytics" class="{% if request.path == '/analytics' %}active{% endif %}">
+        <i class="fas fa-chart-line"></i> Analytics
+    </a>
+
+    <a href="/insights" class="{% if request.path == '/insights' %}active{% endif %}">
+        <i class="fas fa-lightbulb"></i> Insights
+    </a>
+
+</div>
+
+<div class="main-content">
+
+    <header class="topbar">
+        <h2>{% block heading %}Dashboard{% endblock %}</h2>
+        <span id="currentDate"></span>
+    </header>
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+
+{% block extra_scripts %}{% endblock %}
+
+</body>
+</html>
