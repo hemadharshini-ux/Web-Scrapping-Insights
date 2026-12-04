@@ -1,0 +1,45 @@
+
+{% extends "base.html" %}
+
+{% block title %}Dashboard | BookInsights{% endblock %}
+{% block heading %}Dashboard Overview{% endblock %}
+
+{% block content %}
+
+<div class="cards">
+
+    <div class="card">
+        <h3>Total Books</h3>
+        <h1 id="totalBooks">0</h1>
+    </div>
+
+    <div class="card">
+        <h3>Average Price</h3>
+        <h1 id="averagePrice">£0</h1>
+    </div>
+
+    <div class="card">
+        <h3>Average Rating</h3>
+        <h1 id="averageRating">0</h1>
+    </div>
+
+    <div class="card">
+        <h3>Available Books</h3>
+        <h1 id="availableBooks">0</h1>
+    </div>
+
+</div>
+
+<div class="chart-grid">
+    <div class="chart-box">
+        <h3>Book Price Distribution</h3>
+        <canvas id="priceChart"></canvas>
+    </div>
+
+    <div class="chart-box">
+        <h3>Book Rating Analysis</h3>
+        <canvas id="ratingChart"></canvas>
+    </div>
+</div>
+
+{% endblock %}
