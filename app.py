@@ -8,7 +8,10 @@ app = Flask(__name__)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
-CSV_FILE = os.path.join(DATA_DIR, "books_data.csv")
+
+# Support both your existing root CSV and the data folder CSV
+ROOT_CSV = os.path.join(BASE_DIR, "books_data.csv")
+DATA_CSV = os.path.join(DATA_DIR, "books_data.csv")
 
 REQUIRED_COLUMNS = [
     "Book_Title",
@@ -18,16 +21,40 @@ REQUIRED_COLUMNS = [
     "Book_URL"
 ]
 
+RATING_MAP = {
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5
+}
+
+
+# =====================================
+# DATASET LOCATION
+# =====================================
+
+def get_csv_file():
+    if os.path.exists(DATA_CSV):
+        return DATA_CSV
+
+    if os.path.exists(ROOT_CSV):
+        return ROOT_CSV
+
+    return DATA_CSV
+
 
 # =====================================
 # LOAD DATASET
 # =====================================
 
 def load_data():
-    if not os.path.exists(CSV_FILE):
-        return pd.DataFrame()
+    csv_file = get_csv_file()
 
-    df = pd.read_csv(CSV_FILE)
+    if not os.path.exists(csv_file):
+        return pd.DataFrame(columns=REQUIRED_COLUMNS)
+
+    df = pd.read_csv(csv_file)
 
     missing = [
         col for col in REQUIRED_COLUMNS
@@ -40,6 +67,33 @@ def load_data():
         )
 
     return df
+
+
+# =====================================
+# DATA CLEANING HELPERS
+# =====================================
+
+def numeric_prices(df):
+    return pd.to_numeric(
+        df["Price"].astype(str).str.replace(
+            r"[^0-9.-]", "", regex=True
+        ),
+        errors="coerce"
+    )
+
+
+def numeric_ratings(df):
+    ratings = df["Rating"].astype(str).str.strip()
+
+    converted = ratings.str.lower().map(RATING_MAP)
+
+    numeric = pd.to_numeric(ratings, errors="coerce")
+
+    return converted.fillna(numeric)
+
+
+def json_safe_dataframe(df):
+    return df.astype(object).where(pd.notna(df), None)
 
 
 # =====================================
@@ -84,34 +138,46 @@ def get_books():
             return jsonify({
                 "success": False,
                 "message": "Dataset is empty or missing.",
-                "csv_path": CSV_FILE,
                 "total": 0,
                 "books": []
-            }), 404
+            }), 200
 
-        prices = pd.to_numeric(df["Price"], errors="coerce")
-        ratings = pd.to_numeric(df["Rating"], errors="coerce")
+        prices = numeric_prices(df)
+        ratings = numeric_ratings(df)
 
-        availability = df["Availability"].fillna("").astype(str)
+        availability = (
+            df["Availability"]
+            .fillna("")
+            .astype(str)
+        )
 
         available = availability.str.contains(
-            "in stock", case=False
+            "in stock",
+            case=False,
+            na=False
         ).sum()
 
-        clean_df = df.astype(object).where(pd.notna(df), None)
+        clean_df = json_safe_dataframe(df)
 
         return jsonify({
             "success": True,
             "total": int(len(df)),
-            "average_price": round(float(prices.mean()), 2) if prices.notna().any() else 0,
-            "average_rating": round(float(ratings.mean()), 2) if ratings.notna().any() else 0,
+            "average_price": round(float(prices.mean()), 2)
+            if prices.notna().any() else 0,
+            "average_rating": round(float(ratings.mean()), 2)
+            if ratings.notna().any() else 0,
             "available": int(available),
             "books": clean_df.to_dict(orient="records")
         })
 
     except Exception as error:
         app.logger.exception("Book API error")
-        return jsonify({"success": False, "error": str(error)}), 500
+
+        return jsonify({
+            "success": False,
+            "error": str(error),
+            "books": []
+        }), 500
 
 
 # =====================================
@@ -125,26 +191,45 @@ def run_scraper():
 
         result = scrape_books()
 
-        # Support scraper functions that return a DataFrame
-        # or save the CSV and return another result.
+        # If scraper returns a DataFrame, save it
         if isinstance(result, pd.DataFrame):
-            if result.empty:
-                raise ValueError("The scraper collected no books.")
 
-            result.to_csv(CSV_FILE, index=False)
+            if result.empty:
+                raise ValueError(
+                    "The scraper collected no books."
+                )
+
+            missing = [
+                col for col in REQUIRED_COLUMNS
+                if col not in result.columns
+            ]
+
+            if missing:
+                raise ValueError(
+                    "Scraper output is missing columns: "
+                    + ", ".join(missing)
+                )
+
+            result.to_csv(get_csv_file(), index=False)
 
         df = load_data()
 
         if df.empty:
-            raise ValueError("No books were saved to the CSV file.")
+            raise ValueError(
+                "No books were saved. Check scraper.py and its CSV path."
+            )
 
         return jsonify({
             "success": True,
-            "message": f"Successfully collected {len(df)} books!"
+            "message": (
+                f"Successfully collected {len(df)} books!"
+            ),
+            "total": int(len(df))
         })
 
     except Exception as error:
         app.logger.exception("Scraper error")
+
         return jsonify({
             "success": False,
             "message": str(error)
@@ -162,25 +247,33 @@ def get_eda():
 
         if df.empty:
             return jsonify({
-                "error": "Dataset is empty or missing.",
-                "csv_path": CSV_FILE
-            }), 404
+                "success": False,
+                "error": "Dataset is empty or missing."
+            }), 200
 
-        df["Price"] = pd.to_numeric(df["Price"], errors="coerce")
-        df["Rating"] = pd.to_numeric(df["Rating"], errors="coerce")
+        prices = numeric_prices(df).dropna()
+        ratings = numeric_ratings(df).dropna()
 
-        prices = df["Price"].dropna()
-        ratings = df["Rating"].dropna()
+        # ---------------------------------
+        # PRICE DISTRIBUTION
+        # ---------------------------------
 
-        # Price distribution
         price_labels = [
-            "£0-10", "£10-20", "£20-30",
-            "£30-40", "£40-50", "£50-60", "£60+"
+            "£0-10",
+            "£10-20",
+            "£20-30",
+            "£30-40",
+            "£40-50",
+            "£50-60",
+            "£60+"
         ]
 
         price_groups = pd.cut(
             prices,
-            bins=[0, 10, 20, 30, 40, 50, 60, float("inf")],
+            bins=[
+                0, 10, 20, 30, 40, 50, 60,
+                float("inf")
+            ],
             labels=price_labels,
             right=False
         )
@@ -192,21 +285,43 @@ def get_eda():
             .tolist()
         )
 
-        # Rating distribution
+        # ---------------------------------
+        # RATING DISTRIBUTION
+        # ---------------------------------
+
+        rating_labels = [
+            "1 Star",
+            "2 Stars",
+            "3 Stars",
+            "4 Stars",
+            "5 Stars"
+        ]
+
         rating_distribution = [
             int((ratings == value).sum())
             for value in range(1, 6)
         ]
 
-        # Availability
-        availability = df["Availability"].fillna("").astype(str)
+        # ---------------------------------
+        # AVAILABILITY
+        # ---------------------------------
+
+        availability = (
+            df["Availability"]
+            .fillna("")
+            .astype(str)
+        )
 
         in_stock = availability.str.contains(
-            "in stock", case=False
+            "in stock",
+            case=False,
+            na=False
         )
 
         out_stock = availability.str.contains(
-            "out of stock", case=False
+            "out of stock",
+            case=False,
+            na=False
         )
 
         availability_data = {
@@ -214,25 +329,36 @@ def get_eda():
             "Out of Stock": int(out_stock.sum())
         }
 
-        # Outliers
-        if len(prices):
+        # ---------------------------------
+        # OUTLIERS
+        # ---------------------------------
+
+        if len(prices) > 0:
             q1 = float(prices.quantile(0.25))
             q3 = float(prices.quantile(0.75))
+
             iqr = q3 - q1
 
             lower_limit = q1 - 1.5 * iqr
             upper_limit = q3 + 1.5 * iqr
 
             outliers = prices[
-                (prices < lower_limit) | (prices > upper_limit)
+                (prices < lower_limit) |
+                (prices > upper_limit)
             ]
+
         else:
             lower_limit = 0
             upper_limit = 0
             outliers = pd.Series(dtype=float)
 
-        # Data quality
-        missing_values = int(df[REQUIRED_COLUMNS].isna().sum().sum())
+        # ---------------------------------
+        # DATA QUALITY
+        # ---------------------------------
+
+        missing_values = int(
+            df[REQUIRED_COLUMNS].isna().sum().sum()
+        )
 
         missing_by_column = {
             col: int(df[col].isna().sum())
@@ -241,53 +367,114 @@ def get_eda():
 
         duplicate_rows = int(df.duplicated().sum())
 
-        # Statistics
+        data_quality = (
+            "Good"
+            if missing_values == 0 and duplicate_rows == 0
+            else "Needs cleaning"
+        )
+
+        # ---------------------------------
+        # STATISTICS
+        # ---------------------------------
+
         statistics = {
             "count": int(len(df)),
-            "average_price": round(float(prices.mean()), 2) if len(prices) else 0,
-            "median_price": round(float(prices.median()), 2) if len(prices) else 0,
-            "minimum_price": round(float(prices.min()), 2) if len(prices) else 0,
-            "maximum_price": round(float(prices.max()), 2) if len(prices) else 0,
-            "price_std": round(float(prices.std()), 2) if len(prices) > 1 else 0,
-            "average_rating": round(float(ratings.mean()), 2) if len(ratings) else 0,
-            "median_rating": round(float(ratings.median()), 2) if len(ratings) else 0
+            "total_records": int(len(df)),
+
+            "average_price": round(
+                float(prices.mean()), 2
+            ) if len(prices) else 0,
+
+            "median_price": round(
+                float(prices.median()), 2
+            ) if len(prices) else 0,
+
+            "minimum_price": round(
+                float(prices.min()), 2
+            ) if len(prices) else 0,
+
+            "maximum_price": round(
+                float(prices.max()), 2
+            ) if len(prices) else 0,
+
+            "price_std": round(
+                float(prices.std()), 2
+            ) if len(prices) > 1 else 0,
+
+            "average_rating": round(
+                float(ratings.mean()), 2
+            ) if len(ratings) else 0,
+
+            "median_rating": round(
+                float(ratings.median()), 2
+            ) if len(ratings) else 0,
+
+            "outlier_count": int(len(outliers)),
+            "duplicate_count": duplicate_rows,
+            "columns": df.columns.tolist(),
+            "missing_values": missing_by_column,
+            "data_quality": data_quality
         }
 
-        # Scatter plot
-        scatter_df = df.dropna(subset=["Price", "Rating"])
+        # ---------------------------------
+        # SCATTER PLOT DATA
+        # ---------------------------------
 
-        scatter_data = [
-            {
-                "price": float(row["Price"]),
-                "rating": float(row["Rating"])
-            }
-            for _, row in scatter_df.iterrows()
-        ]
+        scatter_data = []
+
+        for price, rating in zip(
+            numeric_prices(df),
+            numeric_ratings(df)
+        ):
+            if pd.notna(price) and pd.notna(rating):
+                scatter_data.append({
+                    "price": float(price),
+                    "rating": float(rating)
+                })
+
+        # ---------------------------------
+        # FINAL ANALYTICS RESPONSE
+        # ---------------------------------
 
         return jsonify({
             "success": True,
             "statistics": statistics,
+
             "columns": df.columns.tolist(),
+
             "missing_values": missing_values,
             "missing_by_column": missing_by_column,
+
             "duplicate_rows": duplicate_rows,
+
             "outlier_count": int(len(outliers)),
-            "outlier_lower_limit": round(lower_limit, 2),
-            "outlier_upper_limit": round(upper_limit, 2),
+
+            "outlier_lower_limit": round(
+                lower_limit, 2
+            ),
+
+            "outlier_upper_limit": round(
+                upper_limit, 2
+            ),
+
             "price_labels": price_labels,
             "price_distribution": price_distribution,
-            "rating_labels": [
-                "1 Star", "2 Stars", "3 Stars",
-                "4 Stars", "5 Stars"
-            ],
+
+            "rating_labels": rating_labels,
             "rating_distribution": rating_distribution,
+
             "availability": availability_data,
+
             "scatter": scatter_data
         })
 
     except Exception as error:
         app.logger.exception("Analytics API error")
-        return jsonify({"success": False, "error": str(error)}), 500
+
+        return jsonify({
+            "success": False,
+            "error": str(error)
+        }), 500
 
 
 # =====================================
@@ -295,7 +482,16 @@ def get_eda():
 # =====================================
 
 if __name__ == "__main__":
-    os.makedirs(DATA_DIR, exist_ok=True)
-    print("Dataset location:", CSV_FILE)
-    print("Dataset exists:", os.path.exists(CSV_FILE))
-    app.run(debug=True)
+
+    print("================================")
+    print("WEB SCRAPING INSIGHTS")
+    print("================================")
+
+    print("Dataset location:", get_csv_file())
+    print("Dataset exists:", os.path.exists(get_csv_file()))
+
+    app.run(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 5000)),
+        debug=False
+    )
