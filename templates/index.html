@@ -1,45 +1,288 @@
 
-{% extends "base.html" %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-{% block title %}Dashboard | BookInsights{% endblock %}
-{% block heading %}Dashboard Overview{% endblock %}
+    <title>Web Scraping Insights</title>
 
-{% block content %}
+    <link rel="stylesheet" href="css/style.css">
 
-<div class="cards">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="js/app.js" defer></script>
+</head>
 
-    <div class="card">
-        <h3>Total Books</h3>
-        <h1 id="totalBooks">0</h1>
+<body>
+
+<div class="sidebar">
+    <div class="brand">
+        <div class="brand-icon">WS</div>
+        <div>
+            <h2>Web Scraping</h2>
+            <span>INSIGHTS</span>
+        </div>
     </div>
 
-    <div class="card">
-        <h3>Average Price</h3>
-        <h1 id="averagePrice">£0</h1>
-    </div>
+    <p class="menu-title">MAIN MENU</p>
 
-    <div class="card">
-        <h3>Average Rating</h3>
-        <h1 id="averageRating">0</h1>
-    </div>
+    <nav>
+        <a href="#dashboard" class="nav-link active">▦ Dashboard</a>
+        <a href="#scraper" class="nav-link">⌕ Data Collection</a>
+        <a href="#collected" class="nav-link">▤ Collected Data</a>
+        <a href="#analytics" class="nav-link">▥ Analytics</a>
+        <a href="#insights" class="nav-link">✧ Insights</a>
+    </nav>
 
-    <div class="card">
-        <h3>Available Books</h3>
-        <h1 id="availableBooks">0</h1>
-    </div>
-
-</div>
-
-<div class="chart-grid">
-    <div class="chart-box">
-        <h3>Book Price Distribution</h3>
-        <canvas id="priceChart"></canvas>
-    </div>
-
-    <div class="chart-box">
-        <h3>Book Rating Analysis</h3>
-        <canvas id="ratingChart"></canvas>
+    <div class="sidebar-bottom">
+        <div class="status-dot"></div>
+        <span>Dataset Dashboard</span>
     </div>
 </div>
 
-{% endblock %}
+<main class="main-content">
+
+    <header class="topbar">
+        <div>
+            <h1>Web Scraping Insights</h1>
+            <p>Explore, analyze and understand collected book data</p>
+        </div>
+        <div class="date-box" id="currentDate"></div>
+    </header>
+
+    <!-- DASHBOARD -->
+
+    <section id="dashboard" class="page-section">
+
+        <div class="section-heading">
+            <div>
+                <h2>Dashboard Overview</h2>
+                <p>Summary of your collected book dataset</p>
+            </div>
+            <button class="primary-btn" onclick="loadData()">
+                ↻ Refresh Data
+            </button>
+        </div>
+
+        <div id="message" class="message">
+            Loading dataset...
+        </div>
+
+        <div class="stats-grid">
+
+            <div class="stat-card purple">
+                <span>Total Books</span>
+                <h2 id="totalBooks">0</h2>
+                <small>Books in dataset</small>
+            </div>
+
+            <div class="stat-card pink">
+                <span>Average Price</span>
+                <h2 id="averagePrice">£0.00</h2>
+                <small>Mean book price</small>
+            </div>
+
+            <div class="stat-card blue">
+                <span>Average Rating</span>
+                <h2 id="averageRating">0 / 5</h2>
+                <small>Mean book rating</small>
+            </div>
+
+            <div class="stat-card orange">
+                <span>Available Books</span>
+                <h2 id="availableBooks">0</h2>
+                <small>Books in stock</small>
+            </div>
+
+        </div>
+
+        <div class="charts-grid">
+
+            <div class="panel">
+                <h3>Book Price Distribution</h3>
+                <p>Number of books in each price range</p>
+                <div class="chart-container">
+                    <canvas id="priceChart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>Book Rating Distribution</h3>
+                <p>Distribution of customer ratings</p>
+                <div class="chart-container">
+                    <canvas id="ratingChart"></canvas>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- DATA COLLECTION -->
+
+    <section id="scraper" class="page-section">
+        <div class="section-heading">
+            <div>
+                <h2>Data Collection</h2>
+                <p>Load and inspect your previously scraped dataset</p>
+            </div>
+        </div>
+
+        <div class="panel collection-panel">
+            <div class="collection-icon">⌕</div>
+            <h2>Book Data Collection</h2>
+            <p>
+                This static website reads your existing scraped CSV file.
+                Live web scraping requires a separate backend.
+            </p>
+
+            <button class="primary-btn" onclick="loadData()">
+                Load Book Dataset
+            </button>
+
+            <div class="collection-status" id="collectionStatus">
+                Dataset not loaded yet
+            </div>
+        </div>
+    </section>
+
+    <!-- COLLECTED DATA -->
+
+    <section id="collected" class="page-section">
+
+        <div class="section-heading">
+            <div>
+                <h2>Collected Book Data</h2>
+                <p>Search and explore individual book records</p>
+            </div>
+
+            <button class="primary-btn" onclick="exportCSV()">
+                ↓ Export CSV
+            </button>
+        </div>
+
+        <div class="panel">
+
+            <div class="table-toolbar">
+                <input
+                    type="text"
+                    id="searchInput"
+                    placeholder="Search book titles..."
+                >
+
+                <span id="recordCount">0 records</span>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Book Title</th>
+                            <th>Price</th>
+                            <th>Rating</th>
+                            <th>Availability</th>
+                            <th>Book Link</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="bookTable">
+                        <tr>
+                            <td colspan="5">Loading data...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- ANALYTICS -->
+
+    <section id="analytics" class="page-section">
+
+        <div class="section-heading">
+            <div>
+                <h2>Data Analytics</h2>
+                <p>Statistical analysis of your collected books</p>
+            </div>
+        </div>
+
+        <div class="stats-grid">
+
+            <div class="stat-card purple">
+                <span>Median Price</span>
+                <h2 id="medianPrice">£0.00</h2>
+            </div>
+
+            <div class="stat-card pink">
+                <span>Highest Price</span>
+                <h2 id="highestPrice">£0.00</h2>
+            </div>
+
+            <div class="stat-card blue">
+                <span>Lowest Price</span>
+                <h2 id="lowestPrice">£0.00</h2>
+            </div>
+
+            <div class="stat-card orange">
+                <span>Duplicate Records</span>
+                <h2 id="duplicateCount">0</h2>
+            </div>
+
+        </div>
+
+        <div class="charts-grid">
+
+            <div class="panel">
+                <h3>Price Analysis</h3>
+                <p>Book prices grouped into ranges</p>
+                <div class="chart-container">
+                    <canvas id="analyticsPriceChart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>Availability Analysis</h3>
+                <p>Books by availability status</p>
+                <div class="chart-container">
+                    <canvas id="availabilityChart"></canvas>
+                </div>
+            </div>
+
+            <div class="panel full-panel">
+                <h3>Price vs Rating</h3>
+                <p>Relationship between book price and rating</p>
+                <div class="chart-container">
+                    <canvas id="scatterChart"></canvas>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- INSIGHTS -->
+
+    <section id="insights" class="page-section">
+
+        <div class="section-heading">
+            <div>
+                <h2>Business Insights</h2>
+                <p>Findings generated from your book dataset</p>
+            </div>
+        </div>
+
+        <div class="insight-grid" id="insightContainer">
+            <div class="panel">
+                Load the dataset to generate insights.
+            </div>
+        </div>
+
+    </section>
+
+    <footer>
+        <p>Web Scraping Insights | Data Collection & Visualization</p>
+    </footer>
+
+</main>
+
+</body>
+</html>
