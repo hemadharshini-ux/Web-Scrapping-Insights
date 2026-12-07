@@ -1,5 +1,6 @@
 
-flask
-beautifulsoup4
-requests
+Flask
 pandas
+requests
+beautifulsoup4
+gunicorn
