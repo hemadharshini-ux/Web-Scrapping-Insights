@@ -1,97 +1,37 @@
-# Web Scraping & Insights 
 
-## 📌 About the Project
+# Web Scraping Insights
 
-BookInsights is a web-based data collection and visualization project developed using Python and Flask. It uses web scraping techniques to collect book information from the Books to Scrape website and transforms the collected data into meaningful insights through an interactive dashboard.
+A web-based data analysis and visualization dashboard built using HTML, CSS, JavaScript and Chart.js.
 
-The project helps users explore book details, analyze pricing and ratings, check availability, and understand data patterns through visualizations.
+## Features
 
-## ✨ Features
+- Book dataset overview
+- Price and rating analysis
+- Collected book records
+- Search book titles
+- Export filtered records to CSV
+- Availability analysis
+- Price versus rating scatter plot
+- Automatically generated insights
 
-- **Dashboard Overview** – Displays total books, average price, average rating, and available books.
-- **Web Scraping** – Automatically collects book information from the website.
-- **Collected Data** – Displays book titles, prices, ratings, availability, and URLs.
-- **Search Books** – Search for books using their titles.
-- **Export CSV** – Download the collected book dataset.
-- **Data Analytics** – Analyze price distribution, rating distribution, and book availability.
-- **Data Visualization** – Interactive charts using Chart.js.
-- **Insights** – Generates useful summaries from the collected dataset.
+## Technologies
 
-## 🛠️ Technologies Used
+- HTML5
+- CSS3
+- JavaScript
+- Chart.js
+- CSV Dataset
 
-| Technology    | Purpose                      |
-| ------------- | ---------------------------- |
-| Python        | Backend programming          |
-| Flask         | Web application framework    |
-| BeautifulSoup | Web scraping                 |
-| Pandas        | Data processing and analysis |
-| HTML          | Webpage structure            |
-| CSS           | Dashboard styling            |
-| JavaScript    | Interactive functionality    |
-| Chart.js      | Data visualization           |
+## Dataset
 
-## 📂 Project Structure
+The project uses a previously collected book dataset from Books to Scrape.
 
-```text
-Web-Scraping-Insights/
-│
-├── app.py
-├── scraper.py
-├── requirements.txt
-│
-├── data/
-│   └── books_data.csv
-│
-├── templates/
-│   ├── base.html
-│   ├── index.html
-│   ├── scraper.html
-│   ├── collected_data.html
-│   ├── analytics.html
-│   └── insights.html
-│
-└── static/
-    ├── style.css
-    └── script.js
-```
+## Deployment
 
-## ⚙️ Installation and Setup
+This project can be hosted using GitHub Pages.
 
-**1. Clone the repository**
+The static version analyzes the existing CSV file. Live scraping requires a separate backend.
 
-```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
-```
+## Author
 
-**2. Navigate to the project folder**
-
-```bash
-cd Web-Scraping-Insights
-```
-
-**3. Install the required libraries**
-
-```bash
-pip install -r requirements.txt
-```
-
-**4. Run the application**
-
-```bash
-py app.py
-```
-
-**5. Open in your browser**
-
-```text
-http://127.0.0.1:5000/
-```
-
-## 🎯 Project Objective
-
-The objective of BookInsights is to understand web scraping, automate data collection, perform data analysis, and present useful information through an interactive web dashboard.
-
-## 👩‍💻 Developed By
-
-**Hemadharshini A**
-
+Hemadharshini A
