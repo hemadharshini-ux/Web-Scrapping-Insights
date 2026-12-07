@@ -1,4 +1,4 @@
-# 📚 BookInsights – Web Scraping & Insights Dashboard
+# Web Scraping & Insights 
 
 ## 📌 About the Project
 
