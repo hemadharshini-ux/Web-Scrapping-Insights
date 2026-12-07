@@ -1,377 +1,319 @@
 
-/* =========================================
-   BOOKINSIGHTS - COMPLETE JAVASCRIPT
-========================================= */
+/* =====================================================
+   WEB SCRAPING INSIGHTS
+   Complete JavaScript
+===================================================== */
 
 let allBooks = [];
+let chartInstances = {};
 
-const chartInstances = {};
+/* -------------------------------
+   HELPER FUNCTIONS
+-------------------------------- */
 
+function getElement(id) {
+    return document.getElementById(id);
+}
 
-/* =========================================
-   COMMON HELPER FUNCTIONS
-========================================= */
+function setText(id, value) {
+    const element = getElement(id);
+    if (element) element.textContent = value;
+}
 
 function getNumber(value) {
-    const number = Number(value);
-    return Number.isFinite(number) ? number : NaN;
+    if (value === null || value === undefined) return 0;
+
+    const number = parseFloat(
+        String(value).replace(/[^0-9.-]/g, "")
+    );
+
+    return Number.isFinite(number) ? number : 0;
 }
 
 function formatPrice(value) {
-    const number = getNumber(value);
-    return Number.isFinite(number) ? "£" + number.toFixed(2) : "N/A";
+    return "£" + getNumber(value).toFixed(2);
 }
 
-function createChart(canvasId, config) {
-    const canvas = document.getElementById(canvasId);
+function getRatingNumber(rating) {
+    if (typeof rating === "number") return rating;
 
-    if (!canvas || typeof Chart === "undefined") {
-        return;
-    }
+    const ratings = {
+        "One": 1,
+        "Two": 2,
+        "Three": 3,
+        "Four": 4,
+        "Five": 5
+    };
 
-    if (chartInstances[canvasId]) {
-        chartInstances[canvasId].destroy();
-    }
-
-    chartInstances[canvasId] = new Chart(canvas, config);
+    return ratings[String(rating).trim()] || getNumber(rating);
 }
 
+function getBookTitle(book) {
+    return book.Book_Title || book.title || book.name || "Untitled";
+}
 
-/* =========================================
-   LOAD BOOK DATASET
-========================================= */
+function getBookPrice(book) {
+    return getNumber(book.Price ?? book.price);
+}
+
+function getBookRating(book) {
+    return getRatingNumber(book.Rating ?? book.rating);
+}
+
+function getAvailability(book) {
+    return book.Availability || book.availability || "Unknown";
+}
+
+/* -------------------------------
+   LOAD BOOK DATA
+-------------------------------- */
 
 async function loadBooks() {
     try {
-        console.log("Loading book dataset...");
-
         const response = await fetch("/api/books");
-        const data = await response.json();
-
-        console.log("Book API response:", data);
 
         if (!response.ok) {
-            throw new Error(data.error || data.message || "Unable to load books.");
+            throw new Error("Unable to load book data");
         }
 
-        allBooks = data.books || [];
+        const result = await response.json();
 
-        console.log("Total books loaded:", allBooks.length);
+        allBooks = Array.isArray(result)
+            ? result
+            : (result.books || result.data || []);
 
-        // Dashboard cards
-        const total = document.getElementById("totalBooks");
-        if (total) {
-            total.textContent = data.total;
-        }
-
-        const price = document.getElementById("averagePrice");
-        if (price) {
-            price.textContent = formatPrice(data.average_price);
-        }
-
-        const rating = document.getElementById("averageRating");
-        if (rating) {
-            rating.textContent =
-                Number(data.average_rating).toFixed(1) + " / 5";
-        }
-
-        const available = document.getElementById("availableBooks");
-        if (available) {
-            available.textContent = data.available;
-        }
-
-        // Other page features
+        updateDashboard();
         displayBooks(allBooks);
-        createPriceChart(allBooks);
-        createRatingChart(allBooks);
-        createInsights(allBooks);
+        createDashboardCharts();
+        createInsights();
+
+        console.log("Book data loaded:", allBooks.length);
 
     } catch (error) {
         console.error("Book loading error:", error);
+        showMessage("Unable to load book data. Check your Flask server.");
     }
 }
 
+/* -------------------------------
+   DASHBOARD CARDS
+-------------------------------- */
 
-/* =========================================
+function updateDashboard() {
+    const total = allBooks.length;
+
+    const validPrices = allBooks
+        .map(getBookPrice)
+        .filter(price => price > 0);
+
+    const validRatings = allBooks
+        .map(getBookRating)
+        .filter(rating => rating > 0);
+
+    const averagePrice = validPrices.length
+        ? validPrices.reduce((a, b) => a + b, 0) / validPrices.length
+        : 0;
+
+    const averageRating = validRatings.length
+        ? validRatings.reduce((a, b) => a + b, 0) / validRatings.length
+        : 0;
+
+    const availableBooks = allBooks.filter(book =>
+        /in stock|available/i.test(getAvailability(book))
+    ).length;
+
+    setText("totalBooks", total);
+    setText("averagePrice", formatPrice(averagePrice));
+    setText("averageRating", averageRating.toFixed(1) + " / 5");
+    setText("availableBooks", availableBooks);
+}
+
+/* -------------------------------
    DISPLAY COLLECTED BOOKS
-========================================= */
+-------------------------------- */
 
 function displayBooks(books) {
-    const table = document.getElementById("bookTable");
+    const table = getElement("bookTable");
 
-    if (!table) {
-        return;
-    }
+    if (!table) return;
 
     table.innerHTML = "";
 
-    if (!books || books.length === 0) {
-        table.innerHTML =
-            '<tr><td colspan="5">No book records found.</td></tr>';
+    if (!books.length) {
+        table.innerHTML = `
+            <tr>
+                <td colspan="5">No book records found.</td>
+            </tr>
+        `;
         return;
     }
 
     books.forEach(book => {
         const row = document.createElement("tr");
 
-        const values = [
-            book.Book_Title || "Unknown",
-            formatPrice(book.Price),
-            (book.Rating ?? "N/A") + " / 5",
-            book.Availability || "Unknown"
-        ];
+        const title = getBookTitle(book);
+        const price = formatPrice(getBookPrice(book));
+        const rating = getBookRating(book);
+        const availability = getAvailability(book);
 
-        values.forEach(value => {
-            const cell = document.createElement("td");
-            cell.textContent = value;
-            row.appendChild(cell);
-        });
+        row.innerHTML = `
+            <td>${escapeHTML(title)}</td>
+            <td>${price}</td>
+            <td>${rating} / 5</td>
+            <td>${escapeHTML(availability)}</td>
+            <td>
+                <a href="${safeURL(book.Book_URL || book.url)}"
+                   target="_blank"
+                   rel="noopener noreferrer">
+                   View Book
+                </a>
+            </td>
+        `;
 
-        const urlCell = document.createElement("td");
-
-        if (book.Book_URL) {
-            const link = document.createElement("a");
-
-            link.href = book.Book_URL;
-            link.textContent = "View Book";
-            link.target = "_blank";
-            link.rel = "noopener noreferrer";
-
-            urlCell.appendChild(link);
-        } else {
-            urlCell.textContent = "Not available";
-        }
-
-        row.appendChild(urlCell);
         table.appendChild(row);
     });
 }
 
-
-/* =========================================
-   DASHBOARD PRICE DISTRIBUTION CHART
-========================================= */
-
-function createPriceChart(books) {
-    const prices = books
-        .map(book => getNumber(book.Price))
-        .filter(Number.isFinite);
-
-    const ranges = [
-        { label: "£0-10", min: 0, max: 10 },
-        { label: "£10-20", min: 10, max: 20 },
-        { label: "£20-30", min: 20, max: 30 },
-        { label: "£30-40", min: 30, max: 40 },
-        { label: "£40-50", min: 40, max: 50 },
-        { label: "£50-60", min: 50, max: 60 },
-        { label: "£60+", min: 60, max: Infinity }
-    ];
-
-    const counts = ranges.map(range =>
-        prices.filter(price =>
-            price >= range.min && price < range.max
-        ).length
-    );
-
-    createChart("priceChart", {
-        type: "bar",
-        data: {
-            labels: ranges.map(range => range.label),
-            datasets: [{
-                label: "Number of Books",
-                data: counts,
-                backgroundColor: "#9253c9",
-                borderRadius: 8
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false }
-            },
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    title: {
-                        display: true,
-                        text: "Number of Books"
-                    }
-                },
-                x: {
-                    title: {
-                        display: true,
-                        text: "Price Range"
-                    }
-                }
-            }
-        }
-    });
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[character]);
 }
 
+function safeURL(value) {
+    try {
+        const url = new URL(value);
+        return url.protocol === "https:" || url.protocol === "http:"
+            ? escapeHTML(url.href)
+            : "#";
+    } catch {
+        return "#";
+    }
+}
 
-/* =========================================
-   DASHBOARD RATING DISTRIBUTION CHART
-========================================= */
+/* -------------------------------
+   CHART CREATION
+-------------------------------- */
 
-function createRatingChart(books) {
-    const labels = [
-        "1 Star",
-        "2 Stars",
-        "3 Stars",
-        "4 Stars",
-        "5 Stars"
-    ];
+function createChart(canvasId, type, labels, datasets, options = {}) {
+    const canvas = getElement(canvasId);
 
-    const counts = [1, 2, 3, 4, 5].map(value =>
-        books.filter(book =>
-            getNumber(book.Rating) === value
-        ).length
-    );
+    if (!canvas || typeof Chart === "undefined") return;
 
-    createChart("ratingChart", {
-        type: "doughnut",
+    if (chartInstances[canvasId]) {
+        chartInstances[canvasId].destroy();
+    }
+
+    chartInstances[canvasId] = new Chart(canvas, {
+        type: type,
         data: {
             labels: labels,
-            datasets: [{
-                data: counts,
-                backgroundColor: [
-                    "#fca5a5",
-                    "#fdba74",
-                    "#facc15",
-                    "#c084fc",
-                    "#ec4899"
-                ],
-                borderWidth: 2,
-                borderColor: "#ffffff"
-            }]
+            datasets: datasets
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
             plugins: {
                 legend: {
-                    position: "bottom"
+                    display: true
                 }
-            }
+            },
+            ...options
         }
     });
 }
 
+/* -------------------------------
+   DASHBOARD CHARTS
+-------------------------------- */
 
-/* =========================================
-   AUTOMATIC BOOK INSIGHTS
-========================================= */
+function createDashboardCharts() {
+    const priceGroups = {
+        "£0–£20": 0,
+        "£20–£40": 0,
+        "£40–£60": 0,
+        "£60–£80": 0,
+        "£80+": 0
+    };
 
-function createInsights(books) {
-    if (!books || books.length === 0) {
-        return;
-    }
+    allBooks.forEach(book => {
+        const price = getBookPrice(book);
 
-    const prices = books
-        .map(book => getNumber(book.Price))
-        .filter(Number.isFinite);
+        if (price < 20) priceGroups["£0–£20"]++;
+        else if (price < 40) priceGroups["£20–£40"]++;
+        else if (price < 60) priceGroups["£40–£60"]++;
+        else if (price < 80) priceGroups["£60–£80"]++;
+        else priceGroups["£80+"]++;
+    });
 
-    const ratings = books
-        .map(book => getNumber(book.Rating))
-        .filter(Number.isFinite);
-
-    const averagePrice = prices.length
-        ? prices.reduce((a, b) => a + b, 0) / prices.length
-        : 0;
-
-    const averageRating = ratings.length
-        ? ratings.reduce((a, b) => a + b, 0) / ratings.length
-        : 0;
-
-    const validBooks = books.filter(book =>
-        Number.isFinite(getNumber(book.Price))
+    createChart(
+        "priceChart",
+        "bar",
+        Object.keys(priceGroups),
+        [{
+            label: "Number of Books",
+            data: Object.values(priceGroups),
+            backgroundColor: "#9146d8",
+            borderRadius: 7
+        }]
     );
 
-    const cheapest = validBooks.length
-        ? validBooks.reduce((a, b) =>
-            getNumber(a.Price) < getNumber(b.Price) ? a : b
-        )
-        : null;
+    const ratingGroups = [0, 0, 0, 0, 0];
 
-    const expensive = validBooks.length
-        ? validBooks.reduce((a, b) =>
-            getNumber(a.Price) > getNumber(b.Price) ? a : b
-        )
-        : null;
+    allBooks.forEach(book => {
+        const rating = Math.round(getBookRating(book));
 
-    const available = books.filter(book =>
-        String(book.Availability || "")
-            .toLowerCase()
-            .includes("in stock")
-    ).length;
+        if (rating >= 1 && rating <= 5) {
+            ratingGroups[rating - 1]++;
+        }
+    });
 
-    const priceInsight = document.getElementById("priceInsight");
-
-    if (priceInsight) {
-        priceInsight.textContent =
-            `Average book price is £${averagePrice.toFixed(2)}. ` +
-            (cheapest
-                ? `The lowest-priced book is "${cheapest.Book_Title}" at ${formatPrice(cheapest.Price)}.`
-                : "");
-    }
-
-    const ratingInsight = document.getElementById("ratingInsight");
-
-    if (ratingInsight) {
-        ratingInsight.textContent =
-            `The average book rating is ${averageRating.toFixed(2)} out of 5.`;
-    }
-
-    const availabilityInsight =
-        document.getElementById("availabilityInsight");
-
-    if (availabilityInsight) {
-        availabilityInsight.textContent =
-            `${available} out of ${books.length} books are marked as in stock.`;
-    }
-
-    const expensiveInsight =
-        document.getElementById("expensiveInsight");
-
-    if (expensiveInsight) {
-        expensiveInsight.textContent = expensive
-            ? `The highest-priced book is "${expensive.Book_Title}" at ${formatPrice(expensive.Price)}.`
-            : "No price information available.";
-    }
+    createChart(
+        "ratingChart",
+        "doughnut",
+        ["1 Star", "2 Stars", "3 Stars", "4 Stars", "5 Stars"],
+        [{
+            data: ratingGroups,
+            backgroundColor: [
+                "#f87171",
+                "#fb923c",
+                "#facc15",
+                "#60a5fa",
+                "#a855f7"
+            ]
+        }]
+    );
 }
 
-
-/* =========================================
+/* -------------------------------
    SEARCH BOOKS
-========================================= */
+-------------------------------- */
 
 function searchBooks() {
-    const input = document.getElementById("searchInput");
+    const input = getElement("searchInput");
 
-    if (!input) {
-        return;
-    }
+    if (!input) return;
 
-    const filter = input.value.toLowerCase().trim();
+    const searchText = input.value.toLowerCase();
 
     const filteredBooks = allBooks.filter(book =>
-        String(book.Book_Title || "")
-            .toLowerCase()
-            .includes(filter)
+        getBookTitle(book).toLowerCase().includes(searchText)
     );
 
     displayBooks(filteredBooks);
 }
 
-
-/* =========================================
-   EXPORT DATA TO CSV
-========================================= */
+/* -------------------------------
+   EXPORT CSV
+-------------------------------- */
 
 function exportData() {
     if (!allBooks.length) {
-        alert("No book data available.");
+        alert("No data available to export.");
         return;
     }
 
@@ -383,347 +325,317 @@ function exportData() {
         "Book_URL"
     ];
 
-    const csvRows = [
-        headers.join(","),
-        ...allBooks.map(book =>
-            headers.map(header =>
-                '"' + String(book[header] ?? "").replace(/"/g, '""') + '"'
-            ).join(",")
-        )
-    ];
+    const rows = allBooks.map(book => [
+        getBookTitle(book),
+        getBookPrice(book),
+        getBookRating(book),
+        getAvailability(book),
+        book.Book_URL || book.url || ""
+    ]);
 
-    const csv = csvRows.join("\n");
+    const csv = [
+        headers,
+        ...rows
+    ].map(row =>
+        row.map(value =>
+            '"' + String(value).replace(/"/g, '""') + '"'
+        ).join(",")
+    ).join("\n");
 
-    const blob = new Blob(["\uFEFF" + csv], {
+    const blob = new Blob([csv], {
         type: "text/csv;charset=utf-8;"
     });
 
+    const link = document.createElement("a");
     const url = URL.createObjectURL(blob);
 
-    const link = document.createElement("a");
     link.href = url;
-    link.download = "books_data.csv";
-
-    document.body.appendChild(link);
+    link.download = "web_scraping_insights_data.csv";
     link.click();
-    link.remove();
 
     URL.revokeObjectURL(url);
 }
 
-
-/* =========================================
-   RUN WEB SCRAPER
-========================================= */
+/* -------------------------------
+   START WEB SCRAPING
+-------------------------------- */
 
 async function startScraping() {
-    const button = document.getElementById("scrapeBtn");
-    const message = document.getElementById("scrapeMessage");
-
-    if (button) {
-        button.disabled = true;
-    }
-
-    if (message) {
-        message.textContent = "Scraping books. Please wait...";
-    }
+    const button = getElement("scrapeButton");
 
     try {
+        if (button) {
+            button.disabled = true;
+            button.textContent = "Scraping...";
+        }
+
         const response = await fetch("/run-scraper", {
             method: "POST"
         });
 
         const result = await response.json();
 
-        if (!response.ok || !result.success) {
-            throw new Error(result.message || "Scraping failed.");
+        if (!response.ok) {
+            throw new Error(result.error || "Scraping failed");
         }
 
-        if (message) {
-            message.textContent = result.message;
-        }
+        alert(result.message || "Scraping completed successfully!");
 
         await loadBooks();
-        await loadEDA();
 
     } catch (error) {
-        console.error("Scraper error:", error);
+        console.error("Scraping error:", error);
+        alert("Scraping failed: " + error.message);
 
-        if (message) {
-            message.textContent = error.message;
-        }
     } finally {
         if (button) {
             button.disabled = false;
+            button.textContent = "Start Scraping";
         }
     }
 }
 
+/* -------------------------------
+   DASHBOARD INSIGHTS
+-------------------------------- */
 
-/* =========================================
-   ANALYTICS - LOAD EDA DATA
-========================================= */
+function createInsights() {
+    if (!allBooks.length) return;
+
+    const prices = allBooks.map(getBookPrice);
+    const ratings = allBooks.map(getBookRating);
+
+    const averagePrice = prices.reduce((a, b) => a + b, 0) / prices.length;
+
+    const averageRating = ratings.reduce((a, b) => a + b, 0) / ratings.length;
+
+    const expensiveBook = allBooks.reduce((highest, current) =>
+        getBookPrice(current) > getBookPrice(highest)
+            ? current
+            : highest
+    );
+
+    const cheapestBook = allBooks.reduce((lowest, current) =>
+        getBookPrice(current) < getBookPrice(lowest)
+            ? current
+            : lowest
+    );
+
+    const available = allBooks.filter(book =>
+        /in stock|available/i.test(getAvailability(book))
+    ).length;
+
+    setText(
+        "priceInsight",
+        `Average book price is ${formatPrice(averagePrice)}.`
+    );
+
+    setText(
+        "ratingInsight",
+        `Average customer rating is ${averageRating.toFixed(1)} out of 5.`
+    );
+
+    setText(
+        "availabilityInsight",
+        `${available} books are currently marked as available.`
+    );
+
+    setText(
+        "expensiveInsight",
+        `Most expensive book: ${getBookTitle(expensiveBook)} (${formatPrice(getBookPrice(expensiveBook))}).`
+    );
+
+    setText(
+        "cheapestInsight",
+        `Lowest priced book: ${getBookTitle(cheapestBook)} (${formatPrice(getBookPrice(cheapestBook))}).`
+    );
+}
+
+/* -------------------------------
+   ANALYTICS PAGE
+-------------------------------- */
 
 async function loadEDA() {
-    const totalElement = document.getElementById("edaTotal");
-
-    // Only run on the Analytics page
-    if (!totalElement) {
-        return;
-    }
+    if (!getElement("edaTotal")) return;
 
     try {
-        console.log("Loading analytics...");
-
         const response = await fetch("/api/eda");
-        const data = await response.json();
-
-        console.log("Analytics API response:", data);
 
         if (!response.ok) {
-            throw new Error(data.error || "Unable to load analytics.");
+            throw new Error("Unable to load analytics");
         }
 
-        const stats = data.statistics || {};
+        const data = await response.json();
 
-        totalElement.textContent = stats.count ?? 0;
+        const stats = data.statistics || data;
 
-        const median = document.getElementById("medianPrice");
-        if (median) {
-            median.textContent = formatPrice(stats.median_price);
-        }
+        setText("edaTotal", stats.total_records ?? allBooks.length);
+        setText("medianPrice", formatPrice(stats.median_price ?? 0));
+        setText("outlierCount", stats.outlier_count ?? 0);
+        setText("duplicateCount", stats.duplicate_count ?? 0);
 
-        const outliers = document.getElementById("outlierCount");
-        if (outliers) {
-            outliers.textContent = data.outlier_count ?? 0;
-        }
+        setText(
+            "datasetColumns",
+            "Dataset columns: " + (stats.columns || []).join(", ")
+        );
 
-        const duplicates = document.getElementById("duplicateCount");
-        if (duplicates) {
-            duplicates.textContent = data.duplicate_rows ?? 0;
-        }
+        setText(
+            "missingValues",
+            "Missing values: " + JSON.stringify(stats.missing_values || {})
+        );
 
-        // Dataset columns
-        const columns = document.getElementById("datasetColumns");
-        if (columns) {
-            columns.textContent =
-                "Dataset columns: " + (data.columns || []).join(", ");
-        }
+        setText(
+            "dataQuality",
+            stats.data_quality || "Analytics loaded successfully."
+        );
 
-        // Missing values
-        const missing = document.getElementById("missingValues");
-        if (missing) {
-            missing.textContent =
-                "Total missing values: " + (data.missing_values ?? 0);
-        }
-
-        // Data quality
-        const quality = document.getElementById("dataQuality");
-
-        if (quality) {
-            quality.textContent =
-                `Duplicate rows: ${data.duplicate_rows ?? 0} | ` +
-                `Outliers: ${data.outlier_count ?? 0}`;
-        }
-
-        // Statistics table
-        const statisticsTable =
-            document.getElementById("statisticsTable");
-
-        if (statisticsTable) {
-            const rows = [
-                ["Count", stats.count, "-"],
-                ["Average", formatPrice(stats.average_price), stats.average_rating],
-                ["Median", formatPrice(stats.median_price), stats.median_rating],
-                ["Minimum", formatPrice(stats.minimum_price), "-"],
-                ["Maximum", formatPrice(stats.maximum_price), "-"],
-                ["Standard Deviation", formatPrice(stats.price_std), "-"]
-            ];
-
-            statisticsTable.innerHTML = "";
-
-            rows.forEach(rowData => {
-                const row = document.createElement("tr");
-
-                rowData.forEach(value => {
-                    const cell = document.createElement("td");
-                    cell.textContent = value ?? "-";
-                    row.appendChild(cell);
-                });
-
-                statisticsTable.appendChild(row);
-            });
-        }
-
-        createEDACharts(data);
+        createEDACharts();
 
     } catch (error) {
-        console.error("Analytics loading error:", error);
-
-        const quality = document.getElementById("dataQuality");
-
-        if (quality) {
-            quality.textContent = "Error loading analytics: " + error.message;
-        }
+        console.error("Analytics error:", error);
+        setText("dataQuality", "Unable to load analytics data.");
     }
 }
 
-
-/* =========================================
+/* -------------------------------
    ANALYTICS CHARTS
-========================================= */
+-------------------------------- */
 
-function createEDACharts(data) {
+function createEDACharts() {
+    const prices = allBooks.map(getBookPrice).filter(price => price > 0);
 
-    // Price Distribution
-    createChart("edaPriceChart", {
-        type: "bar",
-        data: {
-            labels: data.price_labels || [],
-            datasets: [{
-                label: "Number of Books",
-                data: data.price_distribution || [],
-                backgroundColor: "#9253c9",
-                borderRadius: 7
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false }
-            },
-            scales: {
-                y: { beginAtZero: true }
-            }
+    const ratings = allBooks.map(getBookRating).filter(rating => rating > 0);
+
+    const priceRanges = {
+        "£0–£20": 0,
+        "£20–£40": 0,
+        "£40–£60": 0,
+        "£60–£80": 0,
+        "£80+": 0
+    };
+
+    prices.forEach(price => {
+        if (price < 20) priceRanges["£0–£20"]++;
+        else if (price < 40) priceRanges["£20–£40"]++;
+        else if (price < 60) priceRanges["£40–£60"]++;
+        else if (price < 80) priceRanges["£60–£80"]++;
+        else priceRanges["£80+"]++;
+    });
+
+    createChart(
+        "edaPriceChart",
+        "bar",
+        Object.keys(priceRanges),
+        [{
+            label: "Books by Price Range",
+            data: Object.values(priceRanges),
+            backgroundColor: "#9146d8"
+        }]
+    );
+
+    const ratingCounts = [0, 0, 0, 0, 0];
+
+    ratings.forEach(rating => {
+        const rounded = Math.round(rating);
+
+        if (rounded >= 1 && rounded <= 5) {
+            ratingCounts[rounded - 1]++;
         }
     });
 
+    createChart(
+        "edaRatingChart",
+        "bar",
+        ["1 Star", "2 Stars", "3 Stars", "4 Stars", "5 Stars"],
+        [{
+            label: "Rating Distribution",
+            data: ratingCounts,
+            backgroundColor: "#d946a8"
+        }]
+    );
 
-    // Rating Distribution
-    createChart("edaRatingChart", {
-        type: "bar",
-        data: {
-            labels: data.rating_labels || [],
-            datasets: [{
-                label: "Number of Books",
-                data: data.rating_distribution || [],
-                backgroundColor: [
-                    "#fca5a5",
-                    "#fdba74",
-                    "#facc15",
-                    "#c084fc",
-                    "#ec4899"
-                ],
-                borderRadius: 7
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false }
-            },
-            scales: {
-                y: { beginAtZero: true }
-            }
-        }
+    const availabilityCounts = {};
+
+    allBooks.forEach(book => {
+        const status = getAvailability(book);
+        availabilityCounts[status] =
+            (availabilityCounts[status] || 0) + 1;
     });
 
+    createChart(
+        "availabilityChart",
+        "doughnut",
+        Object.keys(availabilityCounts),
+        [{
+            data: Object.values(availabilityCounts),
+            backgroundColor: [
+                "#9146d8",
+                "#d946a8",
+                "#60a5fa",
+                "#fbbf24"
+            ]
+        }]
+    );
 
-    // Book Availability
-    const availability = data.availability || {};
+    const scatterData = allBooks.map(book => ({
+        x: getBookPrice(book),
+        y: getBookRating(book)
+    })).filter(point => point.x > 0 && point.y > 0);
 
-    createChart("availabilityChart", {
-        type: "bar",
-        data: {
-            labels: ["In Stock", "Out of Stock"],
-            datasets: [{
-                label: "Number of Books",
-                data: [
-                    availability["In Stock"] || 0,
-                    availability["Out of Stock"] || 0
-                ],
-                backgroundColor: ["#a855f7", "#ec4899"],
-                borderRadius: 7
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false }
-            },
-            scales: {
-                y: { beginAtZero: true }
-            }
-        }
-    });
-
-
-    // Price vs Rating Scatter Plot
-    const scatterPoints = (data.scatter || [])
-        .map(item => ({
-            x: getNumber(item.price),
-            y: getNumber(item.rating)
-        }))
-        .filter(item =>
-            Number.isFinite(item.x) &&
-            Number.isFinite(item.y)
-        );
-
-    createChart("scatterChart", {
-        type: "scatter",
-        data: {
-            datasets: [{
-                label: "Books",
-                data: scatterPoints,
-                backgroundColor: "#a855f7",
-                pointRadius: 4,
-                pointHoverRadius: 7
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: true }
-            },
+    createChart(
+        "scatterChart",
+        "scatter",
+        [],
+        [{
+            label: "Price vs Rating",
+            data: scatterData,
+            backgroundColor: "#9146d8"
+        }],
+        {
             scales: {
                 x: {
-                    type: "linear",
                     title: {
                         display: true,
                         text: "Book Price (£)"
                     }
                 },
                 y: {
-                    min: 0,
-                    max: 5,
-                    ticks: {
-                        stepSize: 1
-                    },
                     title: {
                         display: true,
                         text: "Book Rating"
-                    }
+                    },
+                    min: 0,
+                    max: 5
                 }
             }
         }
-    });
+    );
 }
 
+/* -------------------------------
+   NOTIFICATION
+-------------------------------- */
 
-/* =========================================
+function showMessage(message) {
+    console.log(message);
+
+    const messageElement = getElement("message");
+
+    if (messageElement) {
+        messageElement.textContent = message;
+    }
+}
+
+/* -------------------------------
    CURRENT DATE
-========================================= */
+-------------------------------- */
 
 function displayCurrentDate() {
-    const dateElement = document.getElementById("currentDate");
+    const dateElement = getElement("currentDate");
 
     if (dateElement) {
         dateElement.textContent =
-            new Date().toLocaleDateString("en-IN", {
+            new Date().toLocaleDateString("en-GB", {
                 day: "2-digit",
                 month: "short",
                 year: "numeric"
@@ -731,21 +643,21 @@ function displayCurrentDate() {
     }
 }
 
-
-/* =========================================
+/* -------------------------------
    PAGE INITIALIZATION
-========================================= */
+-------------------------------- */
 
 document.addEventListener("DOMContentLoaded", function () {
-
-    console.log("BookInsights JavaScript loaded successfully.");
-
     displayCurrentDate();
 
-    // Load book dataset
-    loadBooks();
+    loadBooks().then(() => {
+        loadEDA();
+    });
 
-    // Load analytics only on Analytics page
-    loadEDA();
+    const searchInput = getElement("searchInput");
 
+    if (searchInput) {
+        searchInput.addEventListener("input", searchBooks);
+    }
 });
+
